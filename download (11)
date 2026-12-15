@@ -1,0 +1,12 @@
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Segredos locais (nunca suba senhas reais)
+.env
+
+# Dependências (o projeto não usa, mas por garantia)
+node_modules/
+vendor/

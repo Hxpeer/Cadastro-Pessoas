@@ -1,0 +1,108 @@
+name: crud-pessoas
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: crud-pessoas-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: cadastro
+      MYSQL_USER: cadastro
+      MYSQL_PASSWORD: cadastro123
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # Roda só na primeira vez (volume vazio): cria o banco usado pelos testes.
+      - ./backend/docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot123"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  backend:
+    build:
+      context: ./backend
+    container_name: crud-pessoas-backend
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: cadastro
+      DB_USER: cadastro
+      DB_PASSWORD: cadastro123
+      CORS_ALLOWED_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080"
+    ports:
+      - "8081:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - php
+        - -r
+        - "exit(@file_get_contents('http://127.0.0.1/health') === false ? 1 : 0);"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: crud-pessoas-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Suítes automatizadas: `docker compose --profile testes run --rm unidade`
+  unidade:
+    build:
+      context: ./backend
+    profiles: ["testes"]
+    entrypoint: []
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_NAME: cadastro
+      DB_NAME_TESTE: cadastro_teste
+      DB_USER: cadastro
+      DB_PASSWORD: cadastro123
+      EXIGIR_BANCO: "1"
+    volumes:
+      - ./backend:/var/www/html:ro
+    command: php /var/www/html/tests/unidade.php
+
+  testes:
+    image: php:8.3-cli
+    profiles: ["testes"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      APP_URL: http://backend
+      ORIGEM_PERMITIDA: http://localhost:8080
+    volumes:
+      - ./backend:/app:ro
+    command: php /app/tests/rodar.php
+
+  # Suíte do frontend: Node puro, sem npm install.
+  frontend-testes:
+    image: node:22-alpine
+    profiles: ["testes"]
+    working_dir: /app
+    volumes:
+      - ./frontend:/app:ro
+    command: node tests/rodar.js
+
+volumes:
+  mysql-data:

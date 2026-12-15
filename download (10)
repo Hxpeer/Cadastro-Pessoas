@@ -1,0 +1,21 @@
+# Quebras de linha
+#
+# O Git no Windows costuma converter quebras de linha para CRLF ao baixar
+# o projeto. Scripts .sh com CRLF quebram dentro do container Linux
+# ("no such file or directory"), e o backend não sobe.
+# Estas regras mantêm LF (padrão Linux) para tudo que roda no Docker.
+
+* text=auto eol=lf
+
+*.sh   text eol=lf
+*.php  text eol=lf
+*.conf text eol=lf
+*.ini  text eol=lf
+*.sql  text eol=lf
+*.yml  text eol=lf
+
+# Arquivos binários: nunca mexer.
+*.png binary
+*.jpg binary
+*.pdf binary
+*.sqlite binary
